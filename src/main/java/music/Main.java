@@ -1,43 +1,32 @@
 package music;
 
-import music.model.Playlist;
+import io.micrometer.prometheusmetrics.PrometheusConfig;
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import music.model.Track;
-import music.model.User;
-import music.repository.InMemoryPlaylistRepository;
-import music.repository.PlaylistRepository;
-import music.service.PlaylistService;
+import music.monitoring.MonitoringServer;
+import music.service.PlaybackService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+
 public class Main {
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
+    private static final int APPLICATION_PORT = 8081;
 
-    public static void main(String[] args) {
-        PlaylistRepository repository = new InMemoryPlaylistRepository();
-        PlaylistService service = new PlaylistService(repository);
+    public static void main(String[] args) throws IOException {
+        PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
+        PlaybackService playbackService = new PlaybackService(registry);
 
-        User user = new User(1, "Виолетта");
-        Playlist playlist = service.createPlaylist(1, "хайп", user);
+        playbackService.registerTrack(new Track(1, "Днями и ночами", "Бушидо Джо"));
+        playbackService.registerTrack(new Track(2, "Колыбельная", "Мильковский"));
 
-        Track track1 = new Track(1, "Днями и ночами", "Бушидо Джо");
-        Track track2 = new Track(2, "Колыбельная", "Мильковский");
+        MonitoringServer server = new MonitoringServer(APPLICATION_PORT, registry, playbackService);
+        server.start();
 
-        service.addTrackToPlaylist(playlist.getId(), track1);
-        service.addTrackToPlaylist(playlist.getId(), track2);
-
-        try {
-            service.addTrackToPlaylist(1, track1);
-        } catch (IllegalStateException e) {
-            LOGGER.debug("Ожидаемое исключение при добавлении того же объекта трека", e);
-        }
-
-        Track track1Copy = new Track(1, "Днями и ночами", "Бушидо Джо");
-        try {
-            service.addTrackToPlaylist(1, track1Copy);
-        } catch (IllegalStateException e) {
-            LOGGER.debug("Ожидаемое исключение при добавлении трека с тем же id", e);
-        }
-
-        LOGGER.info("Итоговое состояние плейлиста: {}", playlist);
+        LOGGER.info("Музыкальный сервис запущен: http://localhost:{}", APPLICATION_PORT);
+        LOGGER.info("Метрики: http://localhost:{}/metrics", APPLICATION_PORT);
+        LOGGER.info("Воспроизведение: http://localhost:{}/play?trackId=1", APPLICATION_PORT);
+        LOGGER.info("Ошибка: http://localhost:{}/play?trackId=999", APPLICATION_PORT);
     }
 }
