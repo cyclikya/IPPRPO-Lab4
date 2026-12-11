@@ -11,9 +11,18 @@ public class PlaylistService {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlaylistService.class);
 
     private final PlaylistRepository repository;
+    private final int maxTracks;
 
     public PlaylistService(PlaylistRepository repository) {
+        this(repository, Integer.MAX_VALUE);
+    }
+
+    public PlaylistService(PlaylistRepository repository, int maxTracks) {
+        if (maxTracks <= 0) {
+            throw new IllegalArgumentException("Playlist track limit must be positive");
+        }
         this.repository = repository;
+        this.maxTracks = maxTracks;
     }
 
     public Playlist createPlaylist(int id, String name, User owner) {
@@ -32,6 +41,10 @@ public class PlaylistService {
         if (playlist.hasTrack(track.getId())) {
             LOGGER.warn("Трек {} уже присутствует в плейлисте {}", track.getId(), playlistId);
             throw new IllegalStateException("Трек уже есть в плейлисте");
+        }
+        if (playlist.getTracks().size() >= maxTracks) {
+            LOGGER.warn("Плейлист {} достиг настроенного лимита в {} треков", playlistId, maxTracks);
+            throw new IllegalStateException("Достигнут лимит треков в плейлисте");
         }
         playlist.addTrack(track);
         repository.save(playlist);
